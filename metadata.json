@@ -1,0 +1,6 @@
+{
+  "name": "World Cup Predictor",
+  "description": "A responsive, mobile-first full-stack World Cup score prediction league with friends, real-time leaderboards, locking fixture timelines, and special bonus tournament predictions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

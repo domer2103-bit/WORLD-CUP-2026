@@ -1,0 +1,237 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "The public or private information for a user profile in the score predictor application",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "The unique user authentication ID"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name selected by the user shadow-authenticated via Google"
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Reference profile picture from Google authentication"
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the authenticated user"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "League": {
+      "title": "League",
+      "description": "A score prediction league created by a user to compete with friends",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The unique league ID"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the prediction league"
+        },
+        "creatorId": {
+          "type": "string",
+          "description": "The ID of the user who created this league"
+        },
+        "inviteCode": {
+          "type": "string",
+          "description": "Unique generated invitation token or code"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "creatorId", "inviteCode", "createdAt", "updatedAt"]
+    },
+    "LeagueMember": {
+      "title": "LeagueMember",
+      "description": "A user's sub-resource membership entry mapping them inside a League",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Format: leagueId_userId"
+        },
+        "leagueId": {
+          "type": "string",
+          "description": "The parent league ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "The member's user ID"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Cached display name of the member"
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Cached profile picture of the member"
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "points": {
+          "type": "number",
+          "description": "Accumulated tournament prediction points awarded within this league context"
+        }
+      },
+      "required": ["id", "leagueId", "userId", "displayName", "photoURL", "joinedAt", "points"]
+    },
+    "Fixture": {
+      "title": "Fixture",
+      "description": "A pre-populated tournament match played at a specified date and time",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "homeTeam": {
+          "type": "string"
+        },
+        "awayTeam": {
+          "type": "string"
+        },
+        "matchTime": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Strict target start date and time. Predictions must lock before this timestamp"
+        },
+        "stage": {
+          "type": "string",
+          "enum": ["group_stage_1", "group_stage_2", "group_stage_3", "round_of_16", "quarter_finals", "semi_finals", "finals"]
+        },
+        "group": {
+          "type": "string",
+          "description": "A letter representing groups, e.g. Group A, Group B"
+        },
+        "realHomeScore": {
+          "type": "number"
+        },
+        "realAwayScore": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["scheduled", "live", "finished"]
+        }
+      },
+      "required": ["id", "homeTeam", "awayTeam", "matchTime", "stage", "status"]
+    },
+    "Prediction": {
+      "title": "Prediction",
+      "description": "A user's predicted outcome scoreline for a specific fixture",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Format: userId_fixtureId"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "fixtureId": {
+          "type": "string"
+        },
+        "predictedHomeScore": {
+          "type": "number"
+        },
+        "predictedAwayScore": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "pointsScored": {
+          "type": "number",
+          "description": "Points earned for this prediction. Filled by background calculation or updated real-time sync"
+        }
+      },
+      "required": ["id", "userId", "fixtureId", "predictedHomeScore", "predictedAwayScore", "createdAt", "updatedAt"]
+    },
+    "BonusPrediction": {
+      "title": "BonusPrediction",
+      "description": "Tournament-wide projections, specifically Top Scorer and Cup Winner selections",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Equals the user authentication ID"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "topScorer": {
+          "type": "string"
+        },
+        "topScorerPoints": {
+          "type": "number"
+        },
+        "cupWinner": {
+          "type": "string"
+        },
+        "cupWinnerPoints": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "topScorer", "topScorerPoints", "cupWinner", "cupWinnerPoints", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Access to specific user profile information"
+    },
+    "/leagues/{leagueId}": {
+      "schema": "League",
+      "description": "Read, create and update leagues"
+    },
+    "/leagues/{leagueId}/members/{memberId}": {
+      "schema": "LeagueMember",
+      "description": "Participant rankings, points, and avatars within a league"
+    },
+    "/fixtures/{fixtureId}": {
+      "schema": "Fixture",
+      "description": "Pre-seeded games schedules and outcomes managed in simulation or admin control"
+    },
+    "/predictions/{predictionId}": {
+      "schema": "Prediction",
+      "description": "Game-by-game player predictions"
+    },
+    "/bonusPredictions/{bonusId}": {
+      "schema": "BonusPrediction",
+      "description": "Player-by-player tournament winner and golden boot predictions"
+    }
+  }
+}

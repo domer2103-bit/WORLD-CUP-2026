@@ -1,0 +1,127 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- REUSABLE HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == "domer2103@gmail.com" && request.auth.token.email_verified == true) ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.email == "domer2103@gmail.com")
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- RULE BLOCKS FOR COLLECTIONS ---
+
+    // 1. User Profiles
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isOwner(userId);
+      allow delete: if false;
+    }
+
+    // 2. Leagues
+    match /leagues/{leagueId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && 
+        incoming().id == leagueId &&
+        incoming().creatorId == request.auth.uid &&
+        incoming().name is string && incoming().name.size() > 0 && incoming().name.size() <= 100;
+      allow update: if isSignedIn() && (existing().creatorId == request.auth.uid || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // 3. League Members
+    // Document ID: leagueId_userId
+    match /leagues/{leagueId}/members/{memberId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && 
+        incoming().leagueId == leagueId &&
+        incoming().userId == request.auth.uid &&
+        incoming().points == 0;
+      allow update: if isSignedIn() && (
+        isAdmin() || 
+        (incoming().userId == request.auth.uid && incoming().points == existing().points)
+      );
+      allow delete: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+    }
+
+    // 4. Fixtures
+    match /fixtures/{fixtureId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // 5. Predictions
+    // Document ID: userId_fixtureId
+    match /predictions/{predictionId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && 
+        incoming().userId == request.auth.uid &&
+        incoming().pointsScored == 0 &&
+        request.time < get(/databases/$(database)/documents/fixtures/$(incoming().fixtureId)).data.matchTime;
+        
+      allow update: if isSignedIn() && (
+        isAdmin() ||
+        (
+          existing().userId == request.auth.uid &&
+          incoming().pointsScored == existing().pointsScored &&
+          request.time < get(/databases/$(database)/documents/fixtures/$(existing().fixtureId)).data.matchTime
+        )
+      );
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid && 
+        request.time < get(/databases/$(database)/documents/fixtures/$(existing().fixtureId)).data.matchTime;
+    }
+
+    // 6. Bonus Predictions (One per user)
+    // Document ID: userId
+    match /bonusPredictions/{userId} {
+      allow read: if isSignedIn();
+      
+      // Let's locks players' inputs according strictly to tournament timetables
+      // - Top Scorer locks on starting of round 2 group games: 2026-06-16 18:30:00 UTC (1781634600000 ms)
+      // - Cup Winner locks on starting of round 3 group games: 2026-06-22 14:00:00 UTC (1782136800000 ms)
+      allow create: if isOwner(userId) &&
+        incoming().userId == userId &&
+        incoming().topScorerPoints == 0 &&
+        incoming().cupWinnerPoints == 0 &&
+        (incoming().topScorer == "" || request.time < timestamp.value(1781634600000)) &&
+        (incoming().cupWinner == "" || request.time < timestamp.value(1782136800000));
+
+      allow update: if isSignedIn() && (
+        isAdmin() ||
+        (
+          isOwner(userId) &&
+          incoming().topScorerPoints == existing().topScorerPoints &&
+          incoming().cupWinnerPoints == existing().cupWinnerPoints &&
+          (incoming().topScorer == existing().topScorer || request.time < timestamp.value(1781634600000)) &&
+          (incoming().cupWinner == existing().cupWinner || request.time < timestamp.value(1782136800000))
+        )
+      );
+    }
+  }
+}
